@@ -144,7 +144,7 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 			} else {
 				v.str2 = v.str1
 			}
-			if !ct.runValidationWhenNil {
+			if !v.v.validations[ct.tag].runValidationOnNil {
 				v.errs = append(v.errs,
 					&fieldError{
 						v:              v.v,
@@ -378,7 +378,7 @@ OUTER:
 				v.cf = cf
 				v.ct = ct
 
-				if ct.fn(ctx, v) {
+				if v.v.validations[ct.tag].fn(ctx, v) {
 					if ct.isBlockEnd {
 						ct = ct.next
 						continue OUTER
@@ -471,7 +471,7 @@ OUTER:
 			v.cf = cf
 			v.ct = ct
 
-			if !ct.fn(ctx, v) {
+			if !v.v.validations[ct.tag].fn(ctx, v) {
 				v.str1 = appendAltName(ns, cf.altName)
 
 				if v.v.hasTagNameFunc {

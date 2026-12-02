@@ -85,19 +85,17 @@ type cField struct {
 }
 
 type cTag struct {
-	tag                  string
-	aliasTag             string
-	actualAliasTag       string
-	param                string
-	keys                 *cTag // only populated when using tag's 'keys' and 'endkeys' for map key validation
-	next                 *cTag
-	fn                   FuncCtx
-	typeof               tagType
-	hasTag               bool
-	hasAlias             bool
-	hasParam             bool // true if parameter used eg. eq= where the equal sign has been set
-	isBlockEnd           bool // indicates the current tag represents the last validation in the block
-	runValidationWhenNil bool
+	tag            string
+	aliasTag       string
+	actualAliasTag string
+	param          string
+	keys           *cTag // only populated when using tag's 'keys' and 'endkeys' for map key validation
+	next           *cTag
+	typeof         tagType
+	hasTag         bool
+	hasAlias       bool
+	hasParam       bool // true if parameter used eg. eq= where the equal sign has been set
+	isBlockEnd     bool // indicates the current tag represents the last validation in the block
 }
 
 func (v *Validate) extractStructCache(current reflect.Value, sName string) *cStruct {
@@ -286,29 +284,26 @@ func (v *Validate) parseFieldTagsRecursive(tag string, fieldName string, alias s
 					panic(strings.TrimSpace(fmt.Sprintf(invalidValidation, fieldName)))
 				}
 
-				if wrapper, ok := v.validations[current.tag]; ok {
-					current.fn = wrapper.fn
-					current.runValidationWhenNil = wrapper.runValidationOnNil
-				} else if aliasTag, isAlias := v.aliases[current.tag]; isAlias {
-					aliasFirst, aliasLast := v.parseFieldTagsRecursive(aliasTag, fieldName, current.tag, true)
+				if _, ok := v.validations[current.tag]; !ok {
+					if aliasTag, isAlias := v.aliases[current.tag]; isAlias {
+						aliasFirst, aliasLast := v.parseFieldTagsRecursive(aliasTag, fieldName, current.tag, true)
 
-					current.tag = aliasFirst.tag
-					current.fn = aliasFirst.fn
-					current.runValidationWhenNil = aliasFirst.runValidationWhenNil
-					current.hasParam = aliasFirst.hasParam
-					current.param = aliasFirst.param
-					current.typeof = aliasFirst.typeof
-					current.hasAlias = true
+						current.tag = aliasFirst.tag
+						current.hasParam = aliasFirst.hasParam
+						current.param = aliasFirst.param
+						current.typeof = aliasFirst.typeof
+						current.hasAlias = true
 
-					if aliasFirst.next != nil {
-						nextInChain := current.next
-						current.next = aliasFirst.next
-						aliasLast.next = nextInChain
-						aliasLast.isBlockEnd = false
-						current = aliasLast
+						if aliasFirst.next != nil {
+							nextInChain := current.next
+							current.next = aliasFirst.next
+							aliasLast.next = nextInChain
+							aliasLast.isBlockEnd = false
+							current = aliasLast
+						}
+					} else {
+						panic(strings.TrimSpace(fmt.Sprintf(undefinedValidation, current.tag, fieldName)))
 					}
-				} else {
-					panic(strings.TrimSpace(fmt.Sprintf(undefinedValidation, current.tag, fieldName)))
 				}
 
 				if len(orVals) > 1 {
