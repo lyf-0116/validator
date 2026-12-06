@@ -298,6 +298,16 @@ Example #2
 	// eq=1|eq=2 will be applied to each array element in the map keys
 	// required will be applied to map values
 
+Map entries are visited in a deterministic order, so validating the same map
+more than once returns the same ValidationErrors sequence. When a keys/endkeys
+block validates both a map key and its value, the two errors use distinct
+namespace tails: an entry for key "name" reports the key as
+"Field.Map[name].key" and the value as "Field.Map[name].value". This keeps
+key and value errors from collapsing into one translation-map entry.
+ValidationErrors.Translate joins multiple translated messages that share a
+namespace with "; " in validation order; the ValidationErrors slice itself
+still retains every FieldError.
+
 # Required
 
 This validates that the value is not the data types default zero value.

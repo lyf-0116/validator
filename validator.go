@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"sort"
 	"strconv"
 	"unsafe"
 )
@@ -129,8 +130,8 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 						actualTag:      ct.tag,
 						ns:             v.str1,
 						structNs:       v.str2,
-						fieldLen:       uint8(len(cf.altName)),
-						structfieldLen: uint8(len(cf.name)),
+						fieldLen:       len(cf.altName),
+						structfieldLen: len(cf.name),
 						param:          ct.param,
 						kind:           kind,
 					},
@@ -152,8 +153,8 @@ func (v *validate) traverseField(ctx context.Context, parent reflect.Value, curr
 						actualTag:      ct.tag,
 						ns:             v.str1,
 						structNs:       v.str2,
-						fieldLen:       uint8(len(cf.altName)),
-						structfieldLen: uint8(len(cf.name)),
+						fieldLen:       len(cf.altName),
+						structfieldLen: len(cf.name),
 						value:          getValue(current),
 						param:          ct.param,
 						kind:           kind,
@@ -312,35 +313,34 @@ OUTER:
 
 			case reflect.Map:
 
-				var pv string
-				reusableCF := &cField{}
+				mapKeys := sortedMapKeyEntries(current)
 
-				for _, key := range current.MapKeys() {
-					pv = fmt.Sprintf("%v", key)
+				for _, mapKey := range mapKeys {
+					key := mapKey.key
+					pv := mapKey.label
 
-					v.misc = append(v.misc[0:0], cf.name...)
-					v.misc = append(v.misc, '[')
-					v.misc = append(v.misc, pv...)
-					v.misc = append(v.misc, ']')
-
-					reusableCF.name = string(v.misc)
-
-					if cf.namesEqual {
-						reusableCF.altName = reusableCF.name
-					} else {
-						v.misc = append(v.misc[0:0], cf.altName...)
-						v.misc = append(v.misc, '[')
-						v.misc = append(v.misc, pv...)
-						v.misc = append(v.misc, ']')
-
-						reusableCF.altName = string(v.misc)
+					mapFieldName := appendMapIndexName(v.misc, cf.name, pv)
+					mapAltName := mapFieldName
+					if !cf.namesEqual {
+						mapAltName = appendMapIndexName(v.misc, cf.altName, pv)
 					}
 
 					if ct != nil && ct.typeof == typeKeys && ct.keys != nil {
-						v.traverseField(ctx, parent, key, ns, structNs, reusableCF, ct.keys)
+						keyCF := &cField{
+							name:       mapFieldName + mapKeyPathSuffix,
+							altName:    mapAltName + mapKeyPathSuffix,
+							namesEqual: cf.namesEqual,
+						}
+						valueCF := &cField{
+							name:       mapFieldName + mapValuePathSuffix,
+							altName:    mapAltName + mapValuePathSuffix,
+							namesEqual: cf.namesEqual,
+						}
+
+						v.traverseField(ctx, parent, key, ns, structNs, keyCF, ct.keys)
 						// can be nil when just keys being validated
 						if ct.next != nil {
-							v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, reusableCF, ct.next)
+							v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, valueCF, ct.next)
 						} else {
 							// Struct fallback when map values are structs
 							val := current.MapIndex(key)
@@ -348,13 +348,18 @@ OUTER:
 							case reflect.Ptr:
 								if val.Elem().Kind() == reflect.Struct {
 									// Dive into the struct so its own tags run
-									v.traverseField(ctx, parent, val, ns, structNs, reusableCF, nil)
+									v.traverseField(ctx, parent, val, ns, structNs, valueCF, nil)
 								}
 							case reflect.Struct:
-								v.traverseField(ctx, parent, val, ns, structNs, reusableCF, nil)
+								v.traverseField(ctx, parent, val, ns, structNs, valueCF, nil)
 							}
 						}
 					} else {
+						reusableCF := &cField{
+							name:       mapFieldName,
+							altName:    mapAltName,
+							namesEqual: cf.namesEqual,
+						}
 						v.traverseField(ctx, parent, current.MapIndex(key), ns, structNs, reusableCF, ct)
 					}
 				}
@@ -429,8 +434,8 @@ OUTER:
 								actualTag:      ct.actualAliasTag,
 								ns:             v.str1,
 								structNs:       v.str2,
-								fieldLen:       uint8(len(cf.altName)),
-								structfieldLen: uint8(len(cf.name)),
+								fieldLen:       len(cf.altName),
+								structfieldLen: len(cf.name),
 								value:          getValue(current),
 								param:          ct.param,
 								kind:           kind,
@@ -447,8 +452,8 @@ OUTER:
 								actualTag:      tVal,
 								ns:             v.str1,
 								structNs:       v.str2,
-								fieldLen:       uint8(len(cf.altName)),
-								structfieldLen: uint8(len(cf.name)),
+								fieldLen:       len(cf.altName),
+								structfieldLen: len(cf.name),
 								value:          getValue(current),
 								param:          ct.param,
 								kind:           kind,
@@ -487,8 +492,8 @@ OUTER:
 						actualTag:      ct.tag,
 						ns:             v.str1,
 						structNs:       v.str2,
-						fieldLen:       uint8(len(cf.altName)),
-						structfieldLen: uint8(len(cf.name)),
+						fieldLen:       len(cf.altName),
+						structfieldLen: len(cf.name),
 						value:          getValue(current),
 						param:          ct.param,
 						kind:           kind,
@@ -511,6 +516,45 @@ func appendAltName(ns []byte, altName string) string {
 		return string(ns[:n-1])
 	}
 	return string(ns)
+}
+
+const (
+	mapKeyPathSuffix   = ".key"
+	mapValuePathSuffix = ".value"
+)
+
+type mapKeyEntry struct {
+	key   reflect.Value
+	label string
+}
+
+func sortedMapKeyEntries(current reflect.Value) []mapKeyEntry {
+	entries := make([]mapKeyEntry, 0, current.Len())
+
+	for _, key := range current.MapKeys() {
+		entries = append(entries, mapKeyEntry{
+			key:   key,
+			label: fmt.Sprintf("%v", key),
+		})
+	}
+
+	sort.Slice(entries, func(i, j int) bool {
+		if entries[i].label != entries[j].label {
+			return entries[i].label < entries[j].label
+		}
+
+		return entries[i].key.Type().String() < entries[j].key.Type().String()
+	})
+
+	return entries
+}
+
+func appendMapIndexName(buf []byte, fieldName, key string) string {
+	buf = append(buf[0:0], fieldName...)
+	buf = append(buf, '[')
+	buf = append(buf, key...)
+	buf = append(buf, ']')
+	return string(buf)
 }
 
 func getValue(val reflect.Value) interface{} {

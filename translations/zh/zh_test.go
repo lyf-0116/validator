@@ -790,3 +790,62 @@ func TestTranslations(t *testing.T) {
 		Equal(t, tt.expected, fe.Translate(trans))
 	}
 }
+
+func TestMapKeyAndValueTranslationsUseSeparatePromptNames(t *testing.T) {
+	zhLocale := zhongwen.New()
+	uni := ut.New(zhLocale, zhLocale)
+	trans, _ := uni.GetTranslator("zh")
+
+	validate := validator.New()
+	Equal(t, RegisterDefaultTranslations(validate, trans), nil)
+
+	type Form struct {
+		Labels map[string]string `validate:"dive,keys,eq=ok,endkeys,eq=good"`
+	}
+
+	err := validate.Struct(Form{Labels: map[string]string{"bad-key": "bad-value"}})
+	NotEqual(t, err, nil)
+
+	errs := err.(validator.ValidationErrors)
+	Equal(t, len(errs), 2)
+
+	keyNamespace := "Form.Labels[bad-key].key"
+	valueNamespace := "Form.Labels[bad-key].value"
+	Equal(t, errs[0].Namespace(), keyNamespace)
+	Equal(t, errs[1].Namespace(), valueNamespace)
+
+	translated := errs.Translate(trans)
+	Equal(t, len(translated), 2)
+	Equal(t, translated[keyNamespace], "Labels[bad-key].key不等于ok")
+	Equal(t, translated[valueNamespace], "Labels[bad-key].value不等于good")
+	Equal(t, errs[0].Translate(trans), translated[keyNamespace])
+	Equal(t, errs[1].Translate(trans), translated[valueNamespace])
+}
+
+func TestTranslationsMergeSameNamespaceMessages(t *testing.T) {
+	zhLocale := zhongwen.New()
+	uni := ut.New(zhLocale, zhLocale)
+	trans, _ := uni.GetTranslator("zh")
+
+	validate := validator.New()
+	Equal(t, RegisterDefaultTranslations(validate, trans), nil)
+
+	type Form struct {
+		Code string
+	}
+
+	validate.RegisterStructValidation(func(sl validator.StructLevel) {
+		sl.ReportError("code", "Code", "Code", "required", "")
+		sl.ReportError("code", "Code", "Code", "len", "3")
+	}, Form{})
+
+	err := validate.Struct(Form{})
+	NotEqual(t, err, nil)
+
+	errs := err.(validator.ValidationErrors)
+	Equal(t, len(errs), 2)
+
+	translated := errs.Translate(trans)
+	Equal(t, len(translated), 1)
+	Equal(t, translated["Form.Code"], "Code为必填字段; Code长度必须是3个字符")
+}

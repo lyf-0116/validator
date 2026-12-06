@@ -51,6 +51,10 @@ func (ve ValidationErrors) Error() string {
 }
 
 // Translate translates all of the ValidationErrors
+//
+// The returned map is keyed by FieldError.Namespace. When several errors share
+// a namespace, their translated messages are joined with "; " in the order in
+// which the errors appear in the ValidationErrors slice.
 func (ve ValidationErrors) Translate(ut ut.Translator) ValidationErrorsTranslations {
 	trans := make(ValidationErrorsTranslations)
 
@@ -66,11 +70,29 @@ func (ve ValidationErrors) Translate(ut ut.Translator) ValidationErrorsTranslati
 		// 	continue
 		// }
 
-		trans[fe.ns] = fe.Translate(ut)
+		message := fe.Translate(ut)
+		key := fe.ns
+		existing, exists := trans[key]
+
+		switch {
+		case !exists:
+			trans[key] = message
+		case message == "":
+			// Keep the first non-empty translation when a custom translator returns "".
+		case existing == "":
+			trans[key] = message
+		default:
+			trans[key] = existing + validationMessageSeparator + message
+		}
 	}
 
 	return trans
 }
+
+// validationMessageSeparator joins translations that share the same namespace.
+// ValidationErrors retain every FieldError; the map form used by callers that
+// need one message per prompt name merges those messages in validation order.
+const validationMessageSeparator = "; "
 
 // FieldError contains all functions to get error details
 type FieldError interface {
@@ -168,8 +190,8 @@ type fieldError struct {
 	actualTag      string
 	ns             string
 	structNs       string
-	fieldLen       uint8
-	structfieldLen uint8
+	fieldLen       int
+	structfieldLen int
 	value          interface{}
 	param          string
 	kind           reflect.Kind
@@ -202,7 +224,7 @@ func (fe *fieldError) StructNamespace() string {
 // Field returns the field's name with the tag name taking precedence over the
 // field's actual name.
 func (fe *fieldError) Field() string {
-	return fe.ns[len(fe.ns)-int(fe.fieldLen):]
+	return fe.ns[len(fe.ns)-fe.fieldLen:]
 	// // return fe.field
 	// fld := fe.ns[len(fe.ns)-int(fe.fieldLen):]
 
@@ -218,7 +240,7 @@ func (fe *fieldError) Field() string {
 // StructField returns the field's actual name from the struct, when able to determine.
 func (fe *fieldError) StructField() string {
 	// return fe.structField
-	return fe.structNs[len(fe.structNs)-int(fe.structfieldLen):]
+	return fe.structNs[len(fe.structNs)-fe.structfieldLen:]
 }
 
 // Value returns the actual field's value in case needed for creating the error

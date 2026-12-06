@@ -12104,10 +12104,10 @@ func TestKeys(t *testing.T) {
 
 	Equal(t, len(errs), 4)
 
-	AssertDeepError(t, errs, "Test.Test1[badtestkey]", "Test.Test1[badtestkey]", "Test1[badtestkey]", "Test1[badtestkey]", "eq", "eq")
-	AssertDeepError(t, errs, "Test.Test1[badtestkey]", "Test.Test1[badtestkey]", "Test1[badtestkey]", "Test1[badtestkey]", "eq", "eq")
-	AssertDeepError(t, errs, "Test.Test2[10]", "Test.Test2[10]", "Test2[10]", "Test2[10]", "eq", "eq")
-	AssertDeepError(t, errs, "Test.Test2[10]", "Test.Test2[10]", "Test2[10]", "Test2[10]", "eq", "eq")
+	AssertDeepError(t, errs, "Test.Test1[badtestkey].key", "Test.Test1[badtestkey].key", "Test1[badtestkey].key", "Test1[badtestkey].key", "eq", "eq")
+	AssertDeepError(t, errs, "Test.Test1[badtestkey].value", "Test.Test1[badtestkey].value", "Test1[badtestkey].value", "Test1[badtestkey].value", "eq", "eq")
+	AssertDeepError(t, errs, "Test.Test2[10].key", "Test.Test2[10].key", "Test2[10].key", "Test2[10].key", "eq", "eq")
+	AssertDeepError(t, errs, "Test.Test2[10].value", "Test.Test2[10].value", "Test2[10].value", "Test2[10].value", "eq", "eq")
 
 	type Test2 struct {
 		NestedKeys map[[1]string]string `validate:"gt=0,dive,keys,dive,eq=innertestkey,endkeys,eq=outertestval"`
@@ -12135,8 +12135,8 @@ func TestKeys(t *testing.T) {
 	errs = err.(ValidationErrors)
 
 	Equal(t, len(errs), 2)
-	AssertDeepError(t, errs, "Test2.NestedKeys[[badtestkey]][0]", "Test2.NestedKeys[[badtestkey]][0]", "NestedKeys[[badtestkey]][0]", "NestedKeys[[badtestkey]][0]", "eq", "eq")
-	AssertDeepError(t, errs, "Test2.NestedKeys[[badtestkey]]", "Test2.NestedKeys[[badtestkey]]", "NestedKeys[[badtestkey]]", "NestedKeys[[badtestkey]]", "eq", "eq")
+	AssertDeepError(t, errs, "Test2.NestedKeys[[badtestkey]].key[0]", "Test2.NestedKeys[[badtestkey]].key[0]", "NestedKeys[[badtestkey]].key[0]", "NestedKeys[[badtestkey]].key[0]", "eq", "eq")
+	AssertDeepError(t, errs, "Test2.NestedKeys[[badtestkey]].value", "Test2.NestedKeys[[badtestkey]].value", "NestedKeys[[badtestkey]].value", "NestedKeys[[badtestkey]].value", "eq", "eq")
 
 	// test bad tag definitions
 
@@ -12161,10 +12161,10 @@ func TestKeys(t *testing.T) {
 
 	Equal(t, len(errs), 4)
 
-	AssertDeepError(t, errs, "Test.test1[badtestkey]", "Test.Test1[badtestkey]", "test1[badtestkey]", "Test1[badtestkey]", "eq", "eq")
-	AssertDeepError(t, errs, "Test.test1[badtestkey]", "Test.Test1[badtestkey]", "test1[badtestkey]", "Test1[badtestkey]", "eq", "eq")
-	AssertDeepError(t, errs, "Test.test2[10]", "Test.Test2[10]", "test2[10]", "Test2[10]", "eq", "eq")
-	AssertDeepError(t, errs, "Test.test2[10]", "Test.Test2[10]", "test2[10]", "Test2[10]", "eq", "eq")
+	AssertDeepError(t, errs, "Test.test1[badtestkey].key", "Test.Test1[badtestkey].key", "test1[badtestkey].key", "Test1[badtestkey].key", "eq", "eq")
+	AssertDeepError(t, errs, "Test.test1[badtestkey].value", "Test.Test1[badtestkey].value", "test1[badtestkey].value", "Test1[badtestkey].value", "eq", "eq")
+	AssertDeepError(t, errs, "Test.test2[10].key", "Test.Test2[10].key", "test2[10].key", "Test2[10].key", "eq", "eq")
+	AssertDeepError(t, errs, "Test.test2[10].value", "Test.Test2[10].value", "test2[10].value", "Test2[10].value", "eq", "eq")
 }
 
 // Thanks @adrian-sgn specific test for your specific scenario
@@ -12203,16 +12203,16 @@ func TestKeysCustomValidation(t *testing.T) {
 	errs := err.(ValidationErrors)
 	Equal(t, len(errs), 4)
 
-	AssertDeepError(t, errs, "TestMapStructPtr.Label[xx]", "TestMapStructPtr.Label[xx]", "Label[xx]", "Label[xx]", "lang_code", "lang_code")
-	AssertDeepError(t, errs, "TestMapStructPtr.Label[pt]", "TestMapStructPtr.Label[pt]", "Label[pt]", "Label[pt]", "required", "required")
-	AssertDeepError(t, errs, "TestMapStructPtr.Label[xxx]", "TestMapStructPtr.Label[xxx]", "Label[xxx]", "Label[xxx]", "lang_code", "lang_code")
-	AssertDeepError(t, errs, "TestMapStructPtr.Label[xxx]", "TestMapStructPtr.Label[xxx]", "Label[xxx]", "Label[xxx]", "required", "required")
+	AssertDeepError(t, errs, "TestMapStructPtr.Label[xx].key", "TestMapStructPtr.Label[xx].key", "Label[xx].key", "Label[xx].key", "lang_code", "lang_code")
+	AssertDeepError(t, errs, "TestMapStructPtr.Label[pt].value", "TestMapStructPtr.Label[pt].value", "Label[pt].value", "Label[pt].value", "required", "required")
+	AssertDeepError(t, errs, "TestMapStructPtr.Label[xxx].key", "TestMapStructPtr.Label[xxx].key", "Label[xxx].key", "Label[xxx].key", "lang_code", "lang_code")
+	AssertDeepError(t, errs, "TestMapStructPtr.Label[xxx].value", "TestMapStructPtr.Label[xxx].value", "Label[xxx].value", "Label[xxx].value", "required", "required")
 
 	// find specific error
 
 	var e FieldError
 	for _, e = range errs {
-		if e.Namespace() == "TestMapStructPtr.Label[xxx]" {
+		if e.Namespace() == "TestMapStructPtr.Label[xxx].key" {
 			break
 		}
 	}
@@ -12221,7 +12221,7 @@ func TestKeysCustomValidation(t *testing.T) {
 	Equal(t, e.Value().(LangCode), LangCode("xxx"))
 
 	for _, e = range errs {
-		if e.Namespace() == "TestMapStructPtr.Label[xxx]" && e.Tag() == "required" {
+		if e.Namespace() == "TestMapStructPtr.Label[xxx].value" && e.Tag() == "required" {
 			break
 		}
 	}
@@ -12259,8 +12259,8 @@ func TestKeyOrs(t *testing.T) {
 
 	Equal(t, len(errs), 2)
 
-	AssertDeepError(t, errs, "Test.Test1[badtestkey]", "Test.Test1[badtestkey]", "Test1[badtestkey]", "Test1[badtestkey]", "eq=testkey|eq=testkeyok", "eq=testkey|eq=testkeyok")
-	AssertDeepError(t, errs, "Test.Test1[badtestkey]", "Test.Test1[badtestkey]", "Test1[badtestkey]", "Test1[badtestkey]", "eq", "eq")
+	AssertDeepError(t, errs, "Test.Test1[badtestkey].key", "Test.Test1[badtestkey].key", "Test1[badtestkey].key", "Test1[badtestkey].key", "eq=testkey|eq=testkeyok", "eq=testkey|eq=testkeyok")
+	AssertDeepError(t, errs, "Test.Test1[badtestkey].value", "Test.Test1[badtestkey].value", "Test1[badtestkey].value", "Test1[badtestkey].value", "eq", "eq")
 
 	validate.RegisterAlias("okkey", "eq=testkey|eq=testkeyok")
 
@@ -12291,8 +12291,8 @@ func TestKeyOrs(t *testing.T) {
 
 	Equal(t, len(errs), 2)
 
-	AssertDeepError(t, errs, "Test2.Test1[badtestkey]", "Test2.Test1[badtestkey]", "Test1[badtestkey]", "Test1[badtestkey]", "okkey", "eq=testkey|eq=testkeyok")
-	AssertDeepError(t, errs, "Test2.Test1[badtestkey]", "Test2.Test1[badtestkey]", "Test1[badtestkey]", "Test1[badtestkey]", "eq", "eq")
+	AssertDeepError(t, errs, "Test2.Test1[badtestkey].key", "Test2.Test1[badtestkey].key", "Test1[badtestkey].key", "Test1[badtestkey].key", "okkey", "eq=testkey|eq=testkeyok")
+	AssertDeepError(t, errs, "Test2.Test1[badtestkey].value", "Test2.Test1[badtestkey].value", "Test1[badtestkey].value", "Test1[badtestkey].value", "eq", "eq")
 }
 
 func TestStructLevelValidationsPointerPassing(t *testing.T) {
