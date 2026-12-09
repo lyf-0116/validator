@@ -429,6 +429,7 @@ func (v *Validate) StructFilteredCtx(ctx context.Context, s interface{}, fn Filt
 }
 
 // StructPartial validates the fields passed in only, ignoring all others.
+// Selecting a struct or collection field includes its descendants.
 // Fields may be provided in a namespaced fashion relative to the struct provided
 // eg. NestedStruct.Field or NestedArrayField[0].Struct.Name
 //
@@ -440,6 +441,7 @@ func (v *Validate) StructPartial(s interface{}, fields ...string) error {
 
 // StructPartialCtx validates the fields passed in only, ignoring all others and allows passing of contextual
 // validation information via context.Context
+// Selecting a struct or collection field includes its descendants.
 // Fields may be provided in a namespaced fashion relative to the struct provided
 // eg. NestedStruct.Field or NestedArrayField[0].Struct.Name
 //
@@ -463,44 +465,11 @@ func (v *Validate) StructPartialCtx(ctx context.Context, s interface{}, fields .
 	vd.isPartial = true
 	vd.ffn = nil
 	vd.hasExcludes = false
-	vd.includeExclude = make(map[string]struct{})
 
 	typ := val.Type()
 	name := typ.Name()
 
-	for _, k := range fields {
-		flds := strings.Split(k, namespaceSeparator)
-		if len(flds) > 0 {
-			vd.misc = append(vd.misc[0:0], name...)
-			// Don't append empty name for unnamed structs
-			if len(vd.misc) != 0 {
-				vd.misc = append(vd.misc, '.')
-			}
-
-			for _, s := range flds {
-				idx := strings.Index(s, leftBracket)
-
-				if idx != -1 {
-					for idx != -1 {
-						vd.misc = append(vd.misc, s[:idx]...)
-						vd.includeExclude[string(vd.misc)] = struct{}{}
-
-						idx2 := strings.Index(s, rightBracket)
-						idx2++
-						vd.misc = append(vd.misc, s[idx:idx2]...)
-						vd.includeExclude[string(vd.misc)] = struct{}{}
-						s = s[idx2:]
-						idx = strings.Index(s, leftBracket)
-					}
-				} else {
-					vd.misc = append(vd.misc, s...)
-					vd.includeExclude[string(vd.misc)] = struct{}{}
-				}
-
-				vd.misc = append(vd.misc, '.')
-			}
-		}
-	}
+	vd.selector = newFieldSelector(name, fields)
 
 	vd.validateStruct(ctx, top, val, typ, vd.ns[0:0], vd.actualNs[0:0], nil)
 
@@ -549,22 +518,10 @@ func (v *Validate) StructExceptCtx(ctx context.Context, s interface{}, fields ..
 	vd.isPartial = true
 	vd.ffn = nil
 	vd.hasExcludes = true
-	vd.includeExclude = make(map[string]struct{})
-
 	typ := val.Type()
 	name := typ.Name()
 
-	for _, key := range fields {
-		vd.misc = vd.misc[0:0]
-
-		if len(name) > 0 {
-			vd.misc = append(vd.misc, name...)
-			vd.misc = append(vd.misc, '.')
-		}
-
-		vd.misc = append(vd.misc, key...)
-		vd.includeExclude[string(vd.misc)] = struct{}{}
-	}
+	vd.selector = newFieldSelector(name, fields)
 
 	vd.validateStruct(ctx, top, val, typ, vd.ns[0:0], vd.actualNs[0:0], nil)
 

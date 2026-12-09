@@ -10,24 +10,24 @@ import (
 
 // per validate construct
 type validate struct {
-	v              *Validate
-	top            reflect.Value
-	ns             []byte
-	actualNs       []byte
-	errs           ValidationErrors
-	includeExclude map[string]struct{} // reset only if StructPartial or StructExcept are called, no need otherwise
-	ffn            FilterFunc
-	slflParent     reflect.Value // StructLevel & FieldLevel
-	slCurrent      reflect.Value // StructLevel & FieldLevel
-	flField        reflect.Value // StructLevel & FieldLevel
-	cf             *cField       // StructLevel & FieldLevel
-	ct             *cTag         // StructLevel & FieldLevel
-	misc           []byte        // misc reusable
-	str1           string        // misc reusable
-	str2           string        // misc reusable
-	fldIsPointer   bool          // StructLevel & FieldLevel
-	isPartial      bool
-	hasExcludes    bool
+	v            *Validate
+	top          reflect.Value
+	ns           []byte
+	actualNs     []byte
+	errs         ValidationErrors
+	selector     *fieldSelector
+	ffn          FilterFunc
+	slflParent   reflect.Value // StructLevel & FieldLevel
+	slCurrent    reflect.Value // StructLevel & FieldLevel
+	flField      reflect.Value // StructLevel & FieldLevel
+	cf           *cField       // StructLevel & FieldLevel
+	ct           *cTag         // StructLevel & FieldLevel
+	misc         []byte        // misc reusable
+	str1         string        // misc reusable
+	str2         string        // misc reusable
+	fldIsPointer bool          // StructLevel & FieldLevel
+	isPartial    bool
+	hasExcludes  bool
 }
 
 // parent and current will be the same the first run of validateStruct
@@ -61,9 +61,14 @@ func (v *validate) validateStruct(ctx context.Context, parent reflect.Value, cur
 					}
 				} else {
 					// used with StructPartial & StructExcept
-					_, ok = v.includeExclude[string(append(structNs, f.name...))]
+					related, covered := v.selector.relation(structNs, f.name)
+					if !f.namesEqual {
+						altRelated, altCovered := v.selector.relation(ns, f.altName)
+						related = related || altRelated
+						covered = covered || altCovered
+					}
 
-					if (ok && v.hasExcludes) || (!ok && !v.hasExcludes) {
+					if (covered && v.hasExcludes) || (!related && !v.hasExcludes) {
 						continue
 					}
 				}
@@ -88,6 +93,19 @@ func (v *validate) validateStruct(ctx context.Context, parent reflect.Value, cur
 
 // traverseField validates any field, be it a struct or single field, ensures it's validity and passes it along to be validated via it's tag options
 func (v *validate) traverseField(ctx context.Context, parent reflect.Value, current reflect.Value, ns []byte, structNs []byte, cf *cField, ct *cTag) {
+	if v.isPartial && v.ffn == nil && v.selector != nil {
+		related, covered := v.selector.relation(structNs, cf.name)
+		if !cf.namesEqual {
+			altRelated, altCovered := v.selector.relation(ns, cf.altName)
+			related = related || altRelated
+			covered = covered || altCovered
+		}
+
+		if (covered && v.hasExcludes) || (!related && !v.hasExcludes) {
+			return
+		}
+	}
+
 	var typ reflect.Type
 	var kind reflect.Kind
 
